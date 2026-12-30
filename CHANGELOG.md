@@ -6,6 +6,14 @@ to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- The optional LLM narrative (`[llm] enabled`, off by default) now defaults to
+  `claude-sonnet-5-6`. A `model` already set in `.codemap/config.toml` is kept.
+
+### Fixed
+- The LLM narrative allowed only 400 output tokens, which the model's thinking
+  could use up, leaving the note cut off or missing. The limit is now 16,000.
+
 ## [0.6.1] — 2026-10-15
 
 The explorer drops from seven tabs to six. The Map tab's three views each moved
