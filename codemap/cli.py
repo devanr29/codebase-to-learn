@@ -467,6 +467,18 @@ def cmd_trace(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_live(args: argparse.Namespace) -> int:
+    """Run a Django project locally with the Inspect panel (``codemap/live``)."""
+    from . import live
+
+    root = _find_root(Path(args.path) if args.path else None)
+    try:
+        return live.run(root, args.project, args.port, args.python)
+    except live.LiveError as e:
+        print(f"codemap live: {e}", file=sys.stderr)
+        return 2
+
+
 def cmd_reviewed(args: argparse.Namespace) -> int:
     root = _find_root(Path(args.path) if args.path else None)
     cfg = config.load(root)
@@ -578,6 +590,11 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--name", help="scenario title (default: the command itself)")
     sp.add_argument("--values", action="store_true", help="capture call-argument reprs (truncated; secret-named args redacted)")
     sp.add_argument("cmd", nargs=argparse.REMAINDER, help="what to run, e.g. `-- -m codemap explore`")
+
+    sp = add("live", cmd_live, "run a Django project locally and click its pages to see the code behind them")
+    sp.add_argument("project", nargs="?", help="manage.py or its folder (default: the only one in the repo)")
+    sp.add_argument("--port", type=int, default=8000, help="default: 8000")
+    sp.add_argument("--python", help="the project's Python (default: its .venv)")
 
     sp = add("reviewed", cmd_reviewed, "advance the last-reviewed marker")
     sp.add_argument("rev", nargs="?", default="HEAD", help="commit (default: HEAD)")

@@ -53,6 +53,10 @@ Full walkthrough of the rendered page: [`docs/explore-guide.md`](docs/explore-gu
 More install options (uv, from source, Windows notes, the plugin):
 [`docs/install.md`](docs/install.md).
 
+Have a Django project? `codemap live` runs it locally with an Inspect button:
+click a table or a button on the page to see the code and database queries
+behind it. See [`docs/cli.md`](docs/cli.md#codemap-live-project).
+
 Two more commands, for the prose the skill writes and for the call graph
 behind it:
 

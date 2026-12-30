@@ -44,7 +44,9 @@ Do not implement these, even partially, even if they look easy:
 - File watcher, daemon, background service, or any always-running process
 - No server, no daemon, no IDE plugin. A statically generated, self-contained
   HTML artifact **is** in scope (M10–M14, §12); it is rendered from the DB by
-  deterministic code and never runs a process.
+  deterministic code and never runs a process. The one exception is
+  `codemap live` (§21): it starts the *user's own* Django dev server in the
+  foreground, only when asked, and ends with it.
 - Full type inference or a compiler-grade index (see §5 on resolution tiers)
 - A many-language, compiler-grade type resolver: type resolution (§20) covers Python,
   JavaScript and TypeScript, conservatively, and no language is added to the built-in
@@ -144,6 +146,7 @@ codemap/                     # THE TOOL — the installable Python package
   digest.py             # catchup digest across multiple change entries
   retention.py          # change-entry retention/pruning
   tracer.py             # M18 — `codemap trace`, records a real run for Simulate
+  live/                 # §21 — `codemap live`: __init__ starts the project, codemap_live.py + panel.js run inside it
   progress.py           # scan/explore/trace's live terminal progress (see §5.5)
   hooks/post-commit
   site/                 # M10-M18 — the `explore` renderer (see §12)
@@ -1033,6 +1036,31 @@ port so codemap is standalone (one install, nothing else to index or keep in
 sync), keeping the engine *additive*: never authoritative, never a rewrite of
 keys. And the frontend-to-backend hop is drawn only when both ends were found
 in the code.
+
+---
+
+## 21. Live panel — `codemap live`
+
+Learn a running web app by pointing at it. The page the user already knows is
+the way in; the graph and the authored explanations are behind it.
+
+- **The real app, not a copy.** A duplicate page would go stale and have no real
+  data. The project's files are never written: a settings module on
+  `PYTHONPATH` adds one middleware.
+- **Element → template** is exact: tags are stamped with their source offset as
+  Django compiles the template, and a stamp stops working once the text changes.
+- **Template → values** resolves loop, `with` and `include` names to the names
+  the view passed.
+- **Value → code** is an estimate: a backward slice by name through the function
+  that rendered the template. The page says so.
+- **Calls and SQL** are what really ran for that request, limited to the slice.
+- **Buttons and links** are resolved to their view and never pressed.
+- **Local only:** `DEBUG` on, loopback address *and* loopback `Host`. SQL is
+  shown without its parameter values.
+- `codemap_live.py` runs in the target's Python, so it imports the standard
+  library and Django only. Django is not a dependency of codemap.
+
+Scope: Django templates over WSGI. Other frameworks need their own half.
 
 ---
 

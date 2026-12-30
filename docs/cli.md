@@ -173,6 +173,34 @@ codemap mcp                     # in the repo; normally started by the client, n
 codemap mcp --path /path/to/repo
 ```
 
+## `codemap live [project]`
+
+Runs your Django project locally with an **Inspect** button on every page. Turn
+it on and click a table, a figure or a button; a panel shows the template line,
+the values it uses, the functions and database queries that ran for them, and
+the explanations written in `.codemap/explanations.json`. Clicks are explained,
+not carried out: inspecting "Delete" shows what it would run and deletes nothing.
+
+```
+codemap live                       # the only manage.py in the repo
+codemap live erp --port 8001       # one of several, beside a server you already run
+```
+
+| Flag | Does |
+|---|---|
+| `project` | `manage.py` or its folder, when the repo has more than one |
+| `--port N` | default 8000 |
+| `--python <path>` | the project's Python (default: `.venv`, `venv` or `env` beside `manage.py` or in the repo root) |
+
+None of your files are changed. It is your real app on your real database, so
+with Inspect off every button works as usual. Works only with `DEBUG = True`
+and answers only a browser on this computer.
+
+Limits: Django templates only. Elements built by JavaScript or by a Django form
+show the nearest template element around them. "Related lines" are found by
+name and may include extra. Pages load slower, several times so when they make
+very many function calls. Templates used for emails get the marks too.
+
 ## `codemap trace -- <command>`
 
 Records a **real run** of your program as a call/return trace for the
