@@ -89,7 +89,7 @@ def narrate(conn: sqlite3.Connection, cfg: Config, sha: str) -> str | None:
         client = anthropic.Anthropic()
         resp = client.messages.create(
             model=cfg.llm.model,
-            max_tokens=400,
+            max_tokens=16000,  # thinking counts toward this; a low cap returns no text
             system=_SYSTEM,
             messages=[{"role": "user", "content": json.dumps(record, indent=2, sort_keys=True)}],
         )

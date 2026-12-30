@@ -4,6 +4,8 @@ snapshot."""
 from __future__ import annotations
 
 import subprocess
+import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -165,6 +167,27 @@ def test_narrate_record_is_structured_and_sourceless(fixture_repo, tmp_path):
     # the record carries facts, never source text
     blob = repr(rec)
     assert "def clean" not in blob and "return text" not in blob
+
+
+def test_narrate_leaves_room_for_thinking(fixture_repo, tmp_path, monkeypatch):
+    """Thinking counts toward max_tokens, so a small cap yields no prose."""
+    sent = {}
+
+    def create(**kwargs):
+        sent.update(kwargs)
+        return SimpleNamespace(content=[
+            SimpleNamespace(type="thinking", thinking=""),
+            SimpleNamespace(type="text", text="Likely: clean() changed."),
+        ])
+
+    client = SimpleNamespace(messages=SimpleNamespace(create=create))
+    monkeypatch.setitem(sys.modules, "anthropic", SimpleNamespace(Anthropic=lambda: client))
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    cfg, conn = _idx(fixture_repo, tmp_path, "c4-body")
+    cfg.llm.enabled = True
+    assert narrate.narrate(conn, cfg, fixture_repo.sha("c4-body")) == "Likely: clean() changed."
+    assert sent["model"] == config.LLMConfig().model
+    assert sent["max_tokens"] >= 16000
 
 
 # --------------------------------------------------------------- M9 digest

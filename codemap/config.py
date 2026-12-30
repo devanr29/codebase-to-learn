@@ -66,7 +66,7 @@ retention = 50
 [llm]
 # M8 narrative stage. Deterministic output (M0-M7) is unaffected by this flag.
 enabled = false
-model = "claude-sonnet-5"
+model = "claude-sonnet-5-6"
 
 [explore]
 # The self-contained explore.html surface (M10-M14). The renderer is
@@ -96,7 +96,7 @@ native = "auto"
 @dataclass
 class LLMConfig:
     enabled: bool = False
-    model: str = "claude-sonnet-5"
+    model: str = "claude-sonnet-5-6"
 
 
 @dataclass
@@ -161,7 +161,7 @@ def load(root: Path | str) -> Config:
     llm = data.get("llm", {})
     cfg.llm = LLMConfig(
         enabled=bool(llm.get("enabled", False)),
-        model=str(llm.get("model", "claude-sonnet-5")),
+        model=str(llm.get("model", "claude-sonnet-5-6")),
     )
     exp = data.get("explore", {})
     cfg.explore = ExploreConfig(
