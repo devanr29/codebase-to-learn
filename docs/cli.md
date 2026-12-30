@@ -178,7 +178,8 @@ codemap mcp --path /path/to/repo
 Runs your Django project locally with an **Inspect** button on every page. Turn
 it on and click a table, a figure or a button; a panel shows the template line,
 the values it uses, the functions and database queries that ran for them, and
-the explanations written in `.codemap/explanations.json`. Clicks are explained,
+the explanations written in `.codemap/explanations.json`. Click a function's
+name to read its code there. Clicks on the page are explained,
 not carried out: inspecting "Delete" shows what it would run and deletes nothing.
 
 ```

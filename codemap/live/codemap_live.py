@@ -23,6 +23,7 @@ import json
 import os
 import re
 import sys
+import textwrap
 import threading
 import time
 import uuid
@@ -215,6 +216,12 @@ def _binding(st, hints: set[str]):
     return set(), []
 
 
+def definition(source: str, line: int, kinds=(ast.FunctionDef, ast.AsyncFunctionDef)):
+    """The function whose ``def`` or first decorator is on ``line``."""
+    return next((n for n in ast.walk(ast.parse(source))
+                 if isinstance(n, kinds) and line in (n.lineno, *(d.lineno for d in n.decorator_list))), None)
+
+
 def origin(source: str, first_line: int, render_line: int | None, value: str) -> list[tuple[int, int]] | None:
     """Line spans of the function at ``first_line`` that build the context value
     ``value`` (a dotted path). None when the function doesn't pass that name.
@@ -222,9 +229,7 @@ def origin(source: str, first_line: int, render_line: int | None, value: str) ->
     shortcut: follows names only, so it can list a line that turns out not to
     matter; a value changed through another name (an alias) is missed.
     """
-    fn = next((n for n in ast.walk(ast.parse(source))
-               if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
-               and first_line in (n.lineno, *(d.lineno for d in n.decorator_list))), None)
+    fn = definition(source, first_line)
     if fn is None:
         return None
     key, hints = re.split(r"[.\[]", value)[0], set(re.split(r"[.\[\]]+", value)[1:])
@@ -428,6 +433,19 @@ def explain(record: Record | None, chain: list[tuple[str, int]]) -> dict:
     return answer
 
 
+def function_code(path: str, name: str, line: int) -> dict:
+    """One function or class of the project. Never a whole file: a settings file
+    can hold passwords."""
+    if not path.endswith(".py") or project_path(ROOT / path) != path:
+        return {"error": "That is not a Python file of this project."}
+    source = read(path)
+    node = definition(source, line, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+    if node is None or node.name != name.rpartition(".")[2]:
+        return {"error": f"{path} changed since this page was loaded. Reload the page and click again."}
+    first = min([node.lineno, *(d.lineno for d in node.decorator_list)])
+    return {"line": first, "code": textwrap.dedent("\n".join(source.splitlines()[first - 1:node.end_lineno]))}
+
+
 def explain_action(method: str, path: str) -> dict:
     """What a link or button would run. It is looked up, never called."""
     from django.urls import Resolver404, resolve
@@ -536,10 +554,18 @@ class Panel:
             response = HttpResponse(Path(__file__).with_name("panel.js").read_bytes(), content_type="text/javascript; charset=utf-8")
         elif request.path == PREFIX + "explain" and request.method == "GET":
             response = JsonResponse(self.answer(request.GET))
+        elif request.path == PREFIX + "code" and request.method == "GET":
+            response = JsonResponse(self.code(request.GET))
         else:
             response = HttpResponse(status=404)
         response["Cache-Control"] = "no-store"
         return response
+
+    def code(self, query) -> dict:
+        try:
+            return function_code(query["path"], query["name"], int(query["line"]))
+        except (KeyError, ValueError, OSError, SyntaxError):
+            return {"error": "This code could not be read. Reload the page and click again."}
 
     def answer(self, query) -> dict:
         try:

@@ -80,6 +80,22 @@ def test_origin_is_none_for_a_name_the_view_does_not_pass():
     assert panel.origin("def view(request):\n    return render(request, 'p.html', {'a': 1})\n", 1, 2, "messages") is None
 
 
+def test_function_code_gives_one_definition_and_nothing_else(tmp_path, monkeypatch):
+    monkeypatch.setattr(panel, "ROOT", tmp_path)
+    panel.project_path.cache_clear()
+    (tmp_path / "app.py").write_text(
+        'PASSWORD = "secret"\n\nclass A:\n    @cached\n    def go(self):\n        return 1\n\nx = 2\n', encoding="utf-8")
+    assert panel.function_code("app.py", "A.go", 4) == {"line": 4, "code": "@cached\ndef go(self):\n    return 1"}
+    assert "error" in panel.function_code("app.py", "PASSWORD", 1)
+    assert "changed since" in panel.function_code("app.py", "other", 4)["error"]
+    (tmp_path / "inside").mkdir()
+    monkeypatch.setattr(panel, "ROOT", tmp_path / "inside")
+    panel.project_path.cache_clear()
+    for path in ("../app.py", str(tmp_path / "app.py")):
+        assert "not a Python file of this project" in panel.function_code(path, "A.go", 4)["error"]
+    panel.project_path.cache_clear()
+
+
 def test_project_choice_and_settings(tmp_path, monkeypatch):
     monkeypatch.delenv("DJANGO_SETTINGS_MODULE", raising=False)
     with pytest.raises(live.LiveError, match="Django projects only"):
@@ -156,6 +172,9 @@ PROJECT = {
         out["generic"] = ask(request=re.search(r'data-request="(\\w+)"', generic)[1], at=mark)
         out["outside"] = Client(HTTP_HOST="tunnel.example").get("/").content.decode()
         out["outside_ask"] = Client(HTTP_HOST="tunnel.example").get("/__codemap__/explain", {"at": mark}).status_code
+        made = out["answer"]["ran"][0]
+        out["code"] = Client(HTTP_HOST="localhost").get("/__codemap__/code", {k: made[k] for k in ("path", "name", "line")}).json()
+        out["outside_code"] = Client(HTTP_HOST="tunnel.example").get("/__codemap__/code", {"path": "views.py"}).status_code
         with open("templates/page.html", "a") as f:
             f.write("<!-- edited -->")
         out["edited"] = ask(request=request, at=mark)
@@ -192,6 +211,8 @@ def test_panel_inside_a_django_project(project):
     assert answer["action"]["view"]["name"] == "delete"
     assert out["generic"]["view"]["name"] == "TemplateView" and "maker" not in out["generic"]   # not the middleware
     assert "__codemap__" not in out["outside"] and out["outside_ask"] == 404
+    assert out["code"]["code"].startswith("def number():") and "def other" not in out["code"]["code"]
+    assert out["outside_code"] == 404
     assert "changed since" in out["edited"]["error"]
 
 

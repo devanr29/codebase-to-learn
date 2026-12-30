@@ -10,7 +10,7 @@ to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `codemap live` runs a Django project locally with an Inspect button on every
   page. Clicking an element shows its template line, the values it uses, the
   functions and database queries that ran for them, and their written
-  explanations. No project file is changed.
+  explanations. A function's name opens its code. No project file is changed.
 
 ### Changed
 - The optional LLM narrative (`[llm] enabled`, off by default) now defaults to

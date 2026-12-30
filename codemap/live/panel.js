@@ -41,6 +41,11 @@
     ul ul { margin-left: 8px; padding-left: 10px; border-left: 1px solid #373152; }
     li { margin: 0 0 8px; overflow-wrap: anywhere; }
     b { font-weight: 600; color: #fff; }
+    .fn { font-weight: 600; color: #fff; text-align: left; text-decoration: underline; text-decoration-color: #8b7cf6; text-underline-offset: 3px; }
+    .fn:hover, .fn[aria-expanded=true] { color: #b5abfc; }
+    .code { max-height: 60vh; }
+    .code div { font: inherit; position: relative; padding-left: 4ch; }
+    .code div::before { content: attr(data-n); position: absolute; left: 0; color: #8b86a6; }
     summary { cursor: pointer; }
     .press { margin-top: 16px; padding: 10px 12px; border-radius: 6px; background: #252038; }
     .press h3 { margin-top: 0; }
@@ -58,10 +63,44 @@
   // ---------------------------------------------------------------- answers
 
   const place = (x) => h("span", { className: "soft" }, ` ${x.path ? `${x.path}:${x.line}` : x.module || ""}`);
-  const functionItem = (f) => h("li", {},
-    h("b", { textContent: `${f.name}()` }), f.times > 1 ? ` ×${f.times}` : "", place(f),
+
+  async function getJson(url) {
+    try {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(response.status);
+      return await response.json();
+    } catch {
+      return { error: "codemap could not answer. Check the terminal where `codemap live` is running." };
+    }
+  }
+
+  // The name of a project function opens its code in place. Django's own stay plain.
+  function functionName(f) {
+    if (!f.path) return [h("b", { textContent: `${f.name}()` })];
+    const code = h("div", { hidden: true });
+    const button = h("button", { className: "fn", type: "button", textContent: `${f.name}()`, title: "Show or hide its code" });
+    button.setAttribute("aria-expanded", "false");
+    button.onclick = async () => {
+      code.hidden = !code.hidden;
+      button.setAttribute("aria-expanded", String(!code.hidden));
+      if (code.hidden) return;
+      const got = await getJson(`/__codemap__/code?${new URLSearchParams({ path: f.path, name: f.name, line: f.line })}`);
+      code.replaceChildren(got.error ? h("p", { role: "alert", textContent: got.error })
+        : h("pre", { className: "code" }, got.code.split("\n").map((text, i) => {
+            const row = h("div", { textContent: text || " " });
+            row.dataset.n = got.line + i;
+            return row;
+          })));
+    };
+    return [button, code];
+  }
+
+  const functionItem = (f) => {
+    const [name, code] = functionName(f);
+    return h("li", {}, name, f.times > 1 ? ` ×${f.times}` : "", place(f), code,
     f.what ? h("p", { textContent: f.what }) : "", f.why ? h("p", { className: "soft", textContent: f.why }) : "",
     f.calls?.length ? h("ul", {}, f.calls.map(functionItem)) : "");
+  };
   const section = (title, ...kids) => [h("h3", { textContent: title }), ...kids];
   const folded = (title, ...kids) => h("details", {}, h("summary", { textContent: title }), ...kids);
 
@@ -132,14 +171,7 @@
     }
     const action = actionOf(el);
     if (action) { query.set("path", action.path); query.set("method", action.method); }
-    let data;
-    try {
-      const response = await fetch(`/__codemap__/explain?${query}`);
-      if (!response.ok) throw new Error(response.status);
-      data = await response.json();
-    } catch {
-      data = { error: "codemap could not answer. Check the terminal where `codemap live` is running." };
-    }
+    const data = await getJson(`/__codemap__/explain?${query}`);
     if (turn === asked) show(el, crumbs, data);
   }
 
